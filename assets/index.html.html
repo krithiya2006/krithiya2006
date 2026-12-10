@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Astral Blue Particle Heart</title>
+  <style>
+    /* =========================================================================
+       RESET & FULL-SCREEN PURE BLACK STAGE
+       ========================================================================= */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background-color: #000000;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      color: #e0f2fe;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #heartCanvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      background-color: #000000;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* =========================================================================
+       UNOBTRUSIVE AUTO-HIDING FLOATING CONTROL BAR
+       ========================================================================= */
+    .ui-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px;
+      z-index: 10;
+    }
+
+    /* Top-right minimal toggle button to hide/show controls cleanly */
+    .top-bar {
+      width: 100%;
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+    }
+
+    .hud-toggle {
+      pointer-events: auto;
+      background: rgba(4, 12, 28, 0.65);
+      border: 1px solid rgba(0, 180, 255, 0.28);
+      color: rgba(186, 230, 253, 0.85);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 9999px;
+      padding: 7px 14px;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: all 0.25s ease;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .hud-toggle:hover {
+      border-color: rgba(0, 242, 255, 0.75);
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(0, 180, 255, 0.35);
+    }
+
+    /* Bottom floating pill dock */
+    .control-dock {
+      pointer-events: auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 9999px;
+      background: rgba(4, 10, 24, 0.72);
+      border: 1px solid rgba(0, 168, 255, 0.28);
+      box-shadow: 0 10px 35px rgba(0, 0, 0, 0.9), 0 0 24px rgba(0, 140, 255, 0.16);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .control-dock.hidden-ui {
+      opacity: 0;
+      transform: translateY(24px);
+      pointer-events: none;
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: 1px solid rgba(0, 168, 255, 0.2);
+      background: rgba(8, 20, 44, 0.65);
+      color: #93c5fd;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      padding: 8px 15px;
+      border-radius: 9999px;
+      cursor: pointer;
+      transition: all 0.22s ease;
+      white-space: nowrap;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(0, 136, 255, 0.24);
+      border-color: rgba(0, 242, 255, 0.55);
+      color: #ffffff;
+    }
+
+    .ctrl-btn.active {
+      background: linear-gradient(135deg, rgba(0, 110, 255, 0.45), rgba(0, 242, 255, 0.32));
+      border-color: #00f2ff;
+      color: #ffffff;
+      box-shadow: 0 0 16px rgba(0, 242, 255, 0.4);
+    }
+
+    .ctrl-btn.surge-btn {
+      background: linear-gradient(135deg, #0055ff, #00d4ff);
+      border-color: #7dd3fc;
+      color: #000814;
+      font-weight: 700;
+      box-shadow: 0 0 18px rgba(0, 212, 255, 0.45);
+    }
+
+    .ctrl-btn.surge-btn:hover {
+      filter: brightness(1.14);
+      box-shadow: 0 0 26px rgba(0, 242, 255, 0.75);
+    }
+
+    .ctrl-btn.surge-btn:active {
+      transform: scale(0.95);
+    }
+
+    @media (max-width: 600px) {
+      .control-dock {
+        border-radius: 22px;
+        padding: 8px;
+        gap: 6px;
+        max-width: 94vw;
+      }
+      .ctrl-btn {
+        font-size: 11px;
+        padding: 7px 11px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Full-Screen Pure Black High-DPI Canvas -->
+  <canvas id="heartCanvas"></canvas>
+
+  <!-- Minimal Floating UI Overlay -->
+  <div class="ui-layer">
+    <div class="top-bar">
+      <button id="toggleHudBtn" class="hud-toggle" title="Toggle Controls">
+        <span id="hudDot" style="width:7px;height:7px;border-radius:50%;background:#00f2ff;box-shadow:0 0 8px #00f2ff;"></span>
+        <span id="hudToggleText">Hide UI</span>
+      </button>
+    </div>
+
+    <div id="controlDock" class="control-dock">
+      <button class="ctrl-btn active" data-mode="pulse">♥ Heartbeat Pulse</button>
+      <button class="ctrl-btn" data-mode="vortex">↻ Vortex Spin</button>
+      <button class="ctrl-btn" data-mode="disperse">✦ Disperse & Reform</button>
+      <button id="surgeBtn" class="ctrl-btn surge-btn">⚡ Mana Surge</button>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * ASTRAL BLUE 3D PARTICLE HEART & HOLOGRAPHIC PEDESTAL ENGINE
+     * Zero-dependency pure HTML5 Canvas implementation matching image_92bdf8.png
+     * =========================================================================
+     */
+    (function () {
+      const canvas = document.getElementById('heartCanvas');
+      const ctx = canvas.getContext('2d', { alpha: false });
+
+      let width = 0;
+      let height = 0;
+      let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      // Simulation & Interaction State
+      let mode = 'pulse'; // 'pulse' | 'vortex' | 'disperse'
+      let time = 0;
+      let surgeEnergy = 0;
+      let uiVisible = true;
+      let idleTimer = null;
+
+      const pointer = {
+        x: -9999,
+        y: -9999,
+        active: false,
+        down: false
+      };
+
+      // Particle System Configuration
+      const HEART_COUNT = 2650;
+      const AMBIENT_COUNT = 180;
+      const RISING_MOTE_COUNT = 65;
+
+      let heartParticles = [];
+      let ambientSparks = [];
+      let risingMotes = [];
+
+      // Rich Electric Blue, Deep Sapphire, Azure & Radiant Cyan Palette
+      const COLOR_PALETTE = [
+        { r: 0,   g: 85,  b: 255 }, // Electric Blue (#0055ff)
+        { r: 10,  g: 36,  b: 255 }, // Deep Sapphire (#0a24ff)
+        { r: 0,   g: 153, b: 255 }, // Bright Azure (#0099ff)
+        { r: 0,   g: 242, b: 255 }, // Radiant Cyan (#00f2ff)
+        { r: 24,  g: 110, b: 255 }, // Cobalt Blue
+        { r: 80,  g: 225, b: 255 }  // Luminous Ice Cyan
+      ];
+
+      /**
+       * Resize handler with high-DPI retina scaling
+       */
+      function resize() {
+        width = window.innerWidth;
+        height = window.innerHeight;
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.floor(width * dpr);
+        canvas.height = Math.floor(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      /**
+       * Samples a point on a volumetric 3D parametric heart.
+       * Uses shell weighting & organic node clustering so edges remain crisp
+       * while interior dots create luminous 3D depth like the reference image.
+       */
+      function createHeartPoint() {
+        const t = Math.random() * Math.PI * 2;
+
+        // Classic parametric heart silhouette
+        const rawX = 16 * Math.pow(Math.sin(t), 3);
+        const rawY = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t));
+
+        // Bias particles toward the outer surface (0.58 - 1.03) with a soft volumetric core
+        const rFactor = Math.pow(Math.random(), 0.34);
+
+        // 3D depth profile (fuller in center, tapering cleanly toward silhouette rim)
+        const zEnvelope = Math.sqrt(Math.max(0, 1 - rFactor * rFactor)) * 8.2;
+        const rawZ = (Math.random() * 2 - 1) * zEnvelope;
+
+        // Subtle organic cluster dispersion to mimic energy knots
+        const clusterJitter = (Math.random() - 0.5) * 0.72;
+
+        // Normalize coordinates into roughly [-1, 1] space
+        const scaleNorm = 0.054;
+        const hx = (rawX * rFactor + clusterJitter) * scaleNorm;
+        const hy = (rawY * rFactor + clusterJitter - 1.6) * scaleNorm;
+        const hz = (rawZ + clusterJitter) * scaleNorm;
+
+        // Concentrated bright cyan core glow near the top cleft (just like image_92bdf8.png)
+        const distToTopCleft = Math.hypot(hx, hy + 0.42);
+        const isCleftHotspot = distToTopCleft < 0.22 && Math.random() > 0.32;
+        const isRim = rFactor > 0.85;
+
+        let color;
+        if (isCleftHotspot) {
+          color = Math.random() > 0.35
+            ? { r: 120, g: 248, b: 255 }
+            : { r: 0, g: 242, b: 255 };
+        } else if (isRim && Math.random() > 0.45) {
+          color = { r: 0, g: 185, b: 255 };
+        } else {
+          color = COLOR_PALETTE[Math.floor(Math.random() * COLOR_PALETTE.length)];
+        }
+
+        return {
+          hx,
+          hy,
+          hz,
+          // Start dispersed and assemble smoothly on first load
+          x: hx * (1.8 + Math.random() * 1.4),
+          y: hy * (1.8 + Math.random() * 1.4),
+          z: hz * (1.8 + Math.random() * 1.4),
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          size: isCleftHotspot
+            ? Math.random() * 2.1 + 1.1
+            : isRim
+              ? Math.random() * 1.85 + 0.85
+              : Math.random() * 1.45 + 0.45,
+          alpha: isCleftHotspot
+            ? 0.92
+            : isRim
+              ? Math.random() * 0.45 + 0.52
+              : Math.random() * 0.45 + 0.22,
+          color,
+          isHotspot: isCleftHotspot,
+          isRim,
+          phase: Math.random() * Math.PI * 2,
+          driftFreq: 0.6 + Math.random() * 1.4
+        };
+      }
+
+      /**
+       * Creates an outer ambient blue spark floating around the heart
+       */
+      function createAmbientSpark() {
+        const theta = Math.random() * Math.PI * 2;
+        const radius = 0.72 + Math.random() * 0.78;
+        const yPos = (Math.random() * 2.1) - 1.15;
+        const c = COLOR_PALETTE[Math.floor(Math.random() * COLOR_PALETTE.length)];
+        return {
+          x: Math.cos(theta) * radius,
+          y: yPos,
+          z: Math.sin(theta) * radius * 0.65,
+          vx: (Math.random() - 0.5) * 0.0018,
+          vy: -(0.0008 + Math.random() * 0.0022),
+          size: Math.random() * 1.9 + 0.5,
+          alpha: Math.random() * 0.75 + 0.15,
+          color: c,
+          phase: Math.random() * Math.PI * 2
+        };
+      }
+
+      /**
+       * Creates a glowing cyan energy mote rising from the floor pedestal toward the heart
+       */
+      function createRisingMote(randomStart = false) {
+        const angle = Math.random() * Math.PI * 2;
+        const dist = Math.random() * 0.58;
+        return {
+          x: Math.cos(angle) * dist,
+          y: randomStart ? (0.45 + Math.random() * 0.55) : 0.98,
+          z: Math.sin(angle) * dist * 0.35,
+          vy: -(0.003 + Math.random() * 0.0055),
+          size: Math.random() * 1.6 + 0.6,
+          alpha: Math.random() * 0.75 + 0.25,
+          phase: Math.random() * Math.PI * 2
+        };
+      }
+
+      /**
+       * Initialize all particle buffers
+       */
+      function initParticles() {
+        heartParticles = [];
+        for (let i = 0; i < HEART_COUNT; i++) {
+          heartParticles.push(createHeartPoint());
+        }
+
+        ambientSparks = [];
+        for (let i = 0; i < AMBIENT_COUNT; i++) {
+          ambientSparks.push(createAmbientSpark());
+        }
+
+        risingMotes = [];
+        for (let i = 0; i < RISING_MOTE_COUNT; i++) {
+          risingMotes.push(createRisingMote(true));
+        }
+      }
+
+      /**
+       * Renders the glowing cyan/blue elliptical holographic emitter pedestal
+       * and soft floor bloom directly beneath the floating heart.
+       */
+      function renderHolographicPedestal(cx, cy, scale, beatIntensity) {
+        const baseY = cy + scale * 0.96;
+        const rx = scale * 0.64 * (1 + beatIntensity * 0.05 + surgeEnergy * 0.12);
+        const ry = rx * 0.22;
+
+        ctx.save();
+
+        // 1. Wide atmospheric floor bloom
+        const outerAura = ctx.createRadialGradient(cx, baseY, rx * 0.05, cx, baseY, rx * 1.65);
+        outerAura.addColorStop(0, `rgba(0, 242, 255, ${0.46 + surgeEnergy * 0.25})`);
+        outerAura.addColorStop(0.38, 'rgba(0, 128, 255, 0.24)');
+        outerAura.addColorStop(0.75, 'rgba(10, 36, 255, 0.07)');
+        outerAura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+
+        ctx.fillStyle = outerAura;
+        ctx.beginPath();
+        ctx.ellipse(cx, baseY, rx * 1.65, ry * 2.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Radiant cyan plasma light pool inside the emitter ring
+        const innerPool = ctx.createRadialGradient(cx, baseY, 1, cx, baseY, rx * 0.94);
+        innerPool.addColorStop(0, 'rgba(215, 254, 255, 0.95)');
+        innerPool.addColorStop(0.45, 'rgba(0, 225, 255, 0.65)');
+        innerPool.addColorStop(0.82, 'rgba(0, 115, 255, 0.28)');
+        innerPool.addColorStop(1, 'rgba(0, 85, 255, 0)');
+
+        ctx.fillStyle = innerPool;
+        ctx.beginPath();
+        ctx.ellipse(cx, baseY, rx * 0.94, ry * 0.94, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3. Primary crisp glowing cyan emitter ring
+        ctx.strokeStyle = 'rgba(110, 248, 255, 0.92)';
+        ctx.lineWidth = 2.4;
+        ctx.shadowColor = '#00f2ff';
+        ctx.shadowBlur = 18;
+        ctx.beginPath();
+        ctx.ellipse(cx, baseY, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 4. Concentric outer holographic rim line
+        ctx.strokeStyle = 'rgba(0, 153, 255, 0.45)';
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.ellipse(cx, baseY + 3.5, rx * 1.07, ry * 1.08, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // 5. Subtle upward holographic projection cone
+        const coneGrad = ctx.createLinearGradient(cx, baseY, cx, cy + scale * 0.15);
+        coneGrad.addColorStop(0, `rgba(0, 242, 255, ${0.15 + surgeEnergy * 0.14})`);
+        coneGrad.addColorStop(1, 'rgba(0, 85, 255, 0)');
+        ctx.fillStyle = coneGrad;
+        ctx.beginPath();
+        ctx.moveTo(cx - rx * 0.9, baseY);
+        ctx.lineTo(cx + rx * 0.9, baseY);
+        ctx.lineTo(cx + rx * 0.55, cy + scale * 0.15);
+        ctx.lineTo(cx - rx * 0.55, cy + scale * 0.15);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      /**
+       * Main 60fps Animation Loop
+       */
+      function render() {
+        time += 0.016;
+        surgeEnergy *= 0.945;
+
+        // Pure pitch-black background (#000000)
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, width, height);
+
+        const cx = width * 0.5;
+        const cy = height * 0.43;
+        const scale = Math.min(width, height) * 0.37;
+
+        // Realistic systole / diastole double-heartbeat waveform
+        const cycle = (time * 3.0) % (Math.PI * 2);
+        const systole = Math.exp(-Math.pow((cycle - 0.95) * 3.3, 2)) * 0.085;
+        const diastole = Math.exp(-Math.pow((cycle - 1.78) * 3.9, 2)) * 0.05;
+        const beat = systole + diastole;
+        const heartScale = 1 + beat + surgeEnergy * 0.25;
+
+        // Gentle vertical hover levitation
+        const hoverY = Math.sin(time * 1.6) * 0.025;
+
+        // 1. Draw the glowing cyan holographic pedestal beneath the heart
+        renderHolographicPedestal(cx, cy, scale, beat);
+
+        // Enable additive blending so overlapping blue/cyan dots produce radiant light bloom
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+
+        // 2. Ambient soft blue core aura behind the top cleft (matching image_92bdf8.png)
+        const cleftScreenY = cy + (-0.42 + hoverY) * scale * heartScale;
+        const cleftGlow = ctx.createRadialGradient(cx, cleftScreenY, 2, cx, cleftScreenY, scale * 0.32);
+        cleftGlow.addColorStop(0, `rgba(0, 225, 255, ${0.26 + beat * 0.9 + surgeEnergy * 0.3})`);
+        cleftGlow.addColorStop(0.5, 'rgba(0, 95, 255, 0.09)');
+        cleftGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = cleftGlow;
+        ctx.beginPath();
+        ctx.arc(cx, cleftScreenY, scale * 0.32, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3. Rising energy motes drifting up from the cyan pedestal
+        for (let i = 0; i < risingMotes.length; i++) {
+          const m = risingMotes[i];
+          m.y += m.vy * (1 + surgeEnergy * 3.5);
+          m.x += Math.sin(time * 2.2 + m.phase) * 0.0014;
+
+          if (m.y < 0.35) {
+            risingMotes[i] = createRisingMote(false);
+            continue;
+          }
+
+          const fade = Math.sin(((0.98 - m.y) / 0.63) * Math.PI);
+          const mx = cx + m.x * scale;
+          const my = cy + m.y * scale;
+
+          ctx.fillStyle = `rgba(0, 242, 255, ${m.alpha * Math.max(0, fade)})`;
+          ctx.beginPath();
+          ctx.arc(mx, my, m.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 4. Delicate drifting ambient blue sparks surrounding the heart
+        for (let i = 0; i < ambientSparks.length; i++) {
+          const s = ambientSparks[i];
+          s.x += s.vx + Math.sin(time * 1.1 + s.phase) * 0.0009;
+          s.y += s.vy;
+
+          if (s.y < -1.25) {
+            s.y = 1.05;
+          }
+
+          const sx = cx + s.x * scale;
+          const sy = cy + s.y * scale;
+          const twinkle = 0.5 + 0.5 * Math.sin(time * 4.2 + s.phase);
+
+          ctx.fillStyle = `rgba(${s.color.r}, ${s.color.g}, ${s.color.b}, ${s.alpha * twinkle})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, s.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // 5. 3D Rotation & Volumetric Heart Particles
+        const angleY = mode === 'vortex'
+          ? time * 1.65
+          : Math.sin(time * 0.55) * 0.42;
+        const cosY = Math.cos(angleY);
+        const sinY = Math.sin(angleY);
+
+        for (let i = 0; i < heartParticles.length; i++) {
+          const p = heartParticles[i];
+
+          let tx = p.hx * heartScale;
+          let ty = (p.hy + hoverY) * heartScale;
+          let tz = p.hz * heartScale;
+
+          if (mode === 'disperse') {
+            const scatterWave = Math.sin(time * 1.25 + p.phase * 0.5) * 0.5 + 0.5;
+            const expansion = 1.15 + scatterWave * 1.55;
+            tx = p.hx * expansion + Math.cos(time * 1.1 + p.phase) * 0.32;
+            ty = (p.hy + hoverY) * expansion + Math.sin(time * 1.3 + p.phase) * 0.32;
+            tz = p.hz * expansion + Math.sin(time * 0.9 + p.phase) * 0.32;
+          } else if (mode === 'vortex') {
+            const twist = Math.sin(time * 2.2 + p.hy * 3.5) * 0.14;
+            tx += twist;
+            tz += Math.cos(time * 2.2 + p.hx * 3.5) * 0.14;
+          }
+
+          // Micro organic shimmer
+          tx += Math.sin(time * 2.6 + p.phase) * 0.007;
+          ty += Math.cos(time * 2.3 + p.phase) * 0.007;
+
+          // Spring attraction toward target coordinate
+          const springStrength = mode === 'disperse' ? 0.032 : 0.088;
+          p.vx += (tx - p.x) * springStrength;
+          p.vy += (ty - p.y) * springStrength;
+          p.vz += (tz - p.z) * springStrength;
+
+          // Rotate 3D point around Y-axis
+          const rx = p.x * cosY - p.z * sinY;
+          const rz = p.x * sinY + p.z * cosY;
+          const ry = p.y;
+
+          // Perspective projection
+          const fov = 2.65;
+          const perspective = fov / (fov + rz + 1.25);
+          const screenX = cx + rx * scale * perspective;
+          const screenY = cy + ry * scale * perspective;
+
+          // Interactive cursor force field (repulsion on hover, magnetic pull on press)
+          if (pointer.active) {
+            const dx = screenX - pointer.x;
+            const dy = screenY - pointer.y;
+            const distSq = dx * dx + dy * dy;
+            const influenceRadius = 105;
+
+            if (distSq < influenceRadius * influenceRadius && distSq > 0.1) {
+              const dist = Math.sqrt(distSq);
+              const strength = (1 - dist / influenceRadius) * (pointer.down ? -0.045 : 0.038);
+              p.vx += (dx / dist) * strength;
+              p.vy += (dy / dist) * strength;
+            }
+          }
+
+          // Velocity integration & damping
+          p.vx *= 0.84;
+          p.vy *= 0.84;
+          p.vz *= 0.84;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.z += p.vz;
+
+          // Twinkle & depth-modulated luminosity
+          const twinkle = 0.72 + 0.28 * Math.sin(time * 4.8 + p.phase);
+          const finalAlpha = Math.min(1, p.alpha * twinkle * (0.62 + perspective * 0.58));
+          const radius = Math.max(0.45, p.size * perspective * (1 + surgeEnergy * 0.35));
+
+          // Soft outer bloom halo for rim & hotspot particles
+          if (p.isRim || p.isHotspot || radius > 1.35) {
+            ctx.fillStyle = `rgba(${p.color.r}, ${p.color.g}, ${p.color.b}, ${finalAlpha * 0.24})`;
+            ctx.beginPath();
+            ctx.arc(screenX, screenY, radius * 2.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Crisp glowing dot core
+          ctx.fillStyle = `rgba(${p.color.r}, ${p.color.g}, ${p.color.b}, ${finalAlpha})`;
+          ctx.beginPath();
+          ctx.arc(screenX, screenY, radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+        requestAnimationFrame(render);
+      }
+
+      /**
+       * =========================================================================
+       * POINTER & UI CONTROLS
+       * =========================================================================
+       */
+      function updatePointer(clientX, clientY) {
+        pointer.x = clientX;
+        pointer.y = clientY;
+        pointer.active = true;
+      }
+
+      canvas.addEventListener('mousemove', (e) => {
+        updatePointer(e.clientX, e.clientY);
+        wakeDock();
+      });
+
+      canvas.addEventListener('mousedown', (e) => {
+        pointer.down = true;
+        updatePointer(e.clientX, e.clientY);
+      });
+
+      window.addEventListener('mouseup', () => {
+        pointer.down = false;
+      });
+
+      canvas.addEventListener('mouseleave', () => {
+        pointer.active = false;
+        pointer.down = false;
+      });
+
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length > 0) {
+          pointer.down = true;
+          updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+          wakeDock();
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length > 0) {
+          updatePointer(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchend', () => {
+        pointer.active = false;
+        pointer.down = false;
+      });
+
+      // Mode buttons
+      const modeButtons = document.querySelectorAll('.ctrl-btn[data-mode]');
+      modeButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          modeButtons.forEach((b) => b.classList.remove('active'));
+          btn.classList.add('active');
+          mode = btn.dataset.mode;
+        });
+      });
+
+      // Mana Surge energy burst from pedestal
+      document.getElementById('surgeBtn').addEventListener('click', () => {
+        surgeEnergy = 1.0;
+        for (let i = 0; i < heartParticles.length; i++) {
+          const p = heartParticles[i];
+          p.vx += (Math.random() - 0.5) * 0.16;
+          p.vy -= Math.random() * 0.14;
+          p.vz += (Math.random() - 0.5) * 0.16;
+        }
+        for (let i = 0; i < risingMotes.length; i++) {
+          risingMotes[i] = createRisingMote(false);
+        }
+      });
+
+      // Toggle UI visibility cleanly for embedding / screenshots
+      const controlDock = document.getElementById('controlDock');
+      const toggleHudBtn = document.getElementById('toggleHudBtn');
+      const hudToggleText = document.getElementById('hudToggleText');
+
+      toggleHudBtn.addEventListener('click', () => {
+        uiVisible = !uiVisible;
+        if (uiVisible) {
+          controlDock.classList.remove('hidden-ui');
+          hudToggleText.textContent = 'Hide UI';
+        } else {
+          controlDock.classList.add('hidden-ui');
+          hudToggleText.textContent = 'Show UI';
+        }
+      });
+
+      // Subtle auto-fade after inactivity when UI is enabled
+      function wakeDock() {
+        if (!uiVisible) return;
+        controlDock.classList.remove('hidden-ui');
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => {
+          if (uiVisible) {
+            controlDock.classList.add('hidden-ui');
+          }
+        }, 5500);
+      }
+
+      controlDock.addEventListener('mouseenter', () => clearTimeout(idleTimer));
+      controlDock.addEventListener('mouseleave', wakeDock);
+
+      // Start on load
+      window.addEventListener('resize', resize);
+      window.onload = function () {
+        resize();
+        initParticles();
+        wakeDock();
+        render();
+      };
+    })();
+  </script>
+</body>
+</html>
