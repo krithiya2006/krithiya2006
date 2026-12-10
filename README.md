@@ -132,13 +132,10 @@ Exploring data analytics applications in pharmaceutical inventory, expiry-risk m
 
 
 <div align="center">
-  <img
-    src="https://github-readme-activity-graph.vercel.app/graph?username=krithiya2006&theme=react-dark&hide_border=true"
-    alt="GitHub Contribution Activity"
-    width="100%"
-  />
-</div>
 
+![GitHub Contribution Activity](https://github-profile-summary-cards.vercel.app/api/cards/profile-details?username=krithiya2006&theme=github_dark)
+
+</div>
 
 ---
 
