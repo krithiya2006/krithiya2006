@@ -130,15 +130,10 @@ Exploring data analytics applications in pharmaceutical inventory, expiry-risk m
 
 ## 💠 Contribution Activity
 
-
 <div align="center">
-
-<img
-  src="https://github-profile-summary-cards.vercel.app/api/cards/profile-details?username=krithiya2006&theme=github_dark"
-  alt="GitHub Contribution Activity"
-  width="100%"
-/>
-
+  <img src="./assets/particle-heart.gif"
+       width="300"
+       alt="Animated blue particle heart"/>
 </div>
 
 
